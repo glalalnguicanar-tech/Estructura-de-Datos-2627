@@ -1,0 +1,483 @@
+using System;
+
+namespace AgendaTelefonicaUEA
+{
+    /// <summary>
+    /// Registro (struct) que agrupa los datos primitivos de un contacto.
+    /// Cumple con el requisito de uso de registros/estructuras de la Unidad I.
+    /// </summary>
+    public struct DatosContacto
+    {
+        public string Nombres;
+        public string Telefono;
+        public string Correo;
+        public int CategoriaCodigo; // 1: Familia, 2: Trabajo, 3: Otro
+        public int Edad;
+        public bool EsFavorito;
+        public char Inicial;
+    }
+
+    /// <summary>
+    /// Clase 1: Representa un Contacto aplicando Programación Orientada a Objetos
+    /// con atributos encapsulados y propiedades de acceso controlado.
+    /// </summary>
+    public class Contacto
+    {
+        // Atributo privado encapsulado basado en el struct DatosContacto
+        private DatosContacto _datos;
+
+        public Contacto(string nombres, string telefono, string correo, int categoriaCodigo, int edad, bool esFavorito)
+        {
+            Nombres = nombres;
+            Telefono = telefono;
+            Correo = correo;
+            CategoriaCodigo = categoriaCodigo;
+            Edad = edad;
+            EsFavorito = esFavorito;
+            // Extracción de tipo char y conversión a mayúscula
+            _datos.Inicial = char.ToUpper(Nombres.Trim()[0]);
+        }
+
+        public string Nombres
+        {
+            get => _datos.Nombres;
+            set
+            {
+                if (string.IsNullOrWhiteSpace(value))
+                    throw new ArgumentException("El nombre del contacto no puede estar vacío.");
+                _datos.Nombres = value.Trim();
+                _datos.Inicial = char.ToUpper(_datos.Nombres[0]);
+            }
+        }
+
+        public string Telefono
+        {
+            get => _datos.Telefono;
+            set
+            {
+                if (string.IsNullOrWhiteSpace(value) || value.Trim().Length != 10 || !long.TryParse(value.Trim(), out _))
+                    throw new ArgumentException("El número telefónico debe contener exactamente 10 dígitos numéricos.");
+                _datos.Telefono = value.Trim();
+            }
+        }
+
+        public string Correo
+        {
+            get => _datos.Correo;
+            set
+            {
+                if (string.IsNullOrWhiteSpace(value) || !value.Contains("@") || !value.Contains("."))
+                    throw new ArgumentException("El correo electrónico debe contener '@' y un dominio válido.");
+                _datos.Correo = value.Trim();
+            }
+        }
+
+        public int CategoriaCodigo
+        {
+            get => _datos.CategoriaCodigo;
+            set
+            {
+                if (value < 1 || value > 3)
+                    throw new ArgumentException("La categoría debe ser 1 (Familia), 2 (Trabajo) o 3 (Otro).");
+                _datos.CategoriaCodigo = value;
+            }
+        }
+
+        public int Edad
+        {
+            get => _datos.Edad;
+            set
+            {
+                if (value < 1 || value > 120)
+                    throw new ArgumentException("La edad debe estar comprendida entre 1 y 120 años.");
+                _datos.Edad = value;
+            }
+        }
+
+        public bool EsFavorito
+        {
+            get => _datos.EsFavorito;
+            set => _datos.EsFavorito = value;
+        }
+
+        public char Inicial => _datos.Inicial;
+
+        public string ObtenerNombreCategoria()
+        {
+            return _datos.CategoriaCodigo switch
+            {
+                1 => "Familia",
+                2 => "Trabajo",
+                3 => "Otro",
+                _ => "Desconocido"
+            };
+        }
+
+        public void MostrarFila(int indice)
+        {
+            string favTexto = _datos.EsFavorito ? "Sí (*)" : "No";
+            Console.WriteLine($"| {indice,-3} | [{_datos.Inicial}] {_datos.Nombres,-22} | {_datos.Telefono,-11} | {_datos.Correo,-24} | {ObtenerNombreCategoria(),-8} | {_datos.Edad,-4} | {favTexto,-7} |");
+        }
+    }
+
+    /// <summary>
+    /// Clase 2: Gestiona la colección de contactos mediante un vector unidimensional
+    /// y genera estadísticas cruzadas usando una matriz bidimensional.
+    /// </summary>
+    public class AgendaTelefonica
+    {
+        // Vector unidimensional de tamaño fijo (no se usan colecciones dinámicas)
+        private readonly Contacto[] _vectorContactos;
+        private int _cantidadRegistrada;
+
+        // Matriz bidimensional: 3 filas (Categorías: 0=Familia, 1=Trabajo, 2=Otro)
+        // y 2 columnas (Favorito: 0=Sí, 1=No)
+        private readonly int[,] _matrizResumen;
+
+        public AgendaTelefonica(int capacidadMaxima = 50)
+        {
+            _vectorContactos = new Contacto[capacidadMaxima];
+            _cantidadRegistrada = 0;
+            _matrizResumen = new int[3, 2];
+        }
+
+        public int CantidadRegistrada => _cantidadRegistrada;
+        public int CapacidadMaxima => _vectorContactos.Length;
+
+        public bool AgregarContacto(Contacto nuevoContacto)
+        {
+            if (_cantidadRegistrada >= _vectorContactos.Length)
+                return false;
+
+            _vectorContactos[_cantidadRegistrada] = nuevoContacto;
+            _cantidadRegistrada++;
+            return true;
+        }
+
+        public void VisualizarTodos()
+        {
+            if (_cantidadRegistrada == 0)
+            {
+                Console.WriteLine("\n[Aviso] La agenda telefónica aún no tiene contactos registrados.");
+                return;
+            }
+
+            ImprimirEncabezadoTabla();
+            for (int i = 0; i < _cantidadRegistrada; i++)
+            {
+                _vectorContactos[i].MostrarFila(i + 1);
+            }
+            ImprimirPieTabla();
+        }
+
+        public void ConsultarPorNombre(string criterio)
+        {
+            if (_cantidadRegistrada == 0)
+            {
+                Console.WriteLine("\n[Aviso] No existen contactos registrados para consultar.");
+                return;
+            }
+
+            bool encontrado = false;
+            ImprimirEncabezadoTabla();
+            for (int i = 0; i < _cantidadRegistrada; i++)
+            {
+                if (_vectorContactos[i].Nombres.Contains(criterio.Trim(), StringComparison.OrdinalIgnoreCase))
+                {
+                    _vectorContactos[i].MostrarFila(i + 1);
+                    encontrado = true;
+                }
+            }
+            ImprimirPieTabla();
+
+            if (!encontrado)
+            {
+                Console.WriteLine($"[Resultado] No se encontraron contactos que coincidan con '{criterio}'.");
+            }
+        }
+
+        public void ConsultarPorCategoria(int categoriaCodigo)
+        {
+            if (_cantidadRegistrada == 0)
+            {
+                Console.WriteLine("\n[Aviso] No existen contactos registrados para consultar.");
+                return;
+            }
+
+            bool encontrado = false;
+            ImprimirEncabezadoTabla();
+            for (int i = 0; i < _cantidadRegistrada; i++)
+            {
+                if (_vectorContactos[i].CategoriaCodigo == categoriaCodigo)
+                {
+                    _vectorContactos[i].MostrarFila(i + 1);
+                    encontrado = true;
+                }
+            }
+            ImprimirPieTabla();
+
+            if (!encontrado)
+            {
+                Console.WriteLine("[Resultado] No existen contactos en la categoría seleccionada.");
+            }
+        }
+
+        /// <summary>
+        /// Construye la matriz 3x2 recorriendo el vector de contactos y muestra el reporte cruzado.
+        /// </summary>
+        public void MostrarReporteResumen()
+        {
+            if (_cantidadRegistrada == 0)
+            {
+                Console.WriteLine("\n[Aviso] No hay datos suficientes para generar el reporte de resumen.");
+                return;
+            }
+
+            // Reiniciar matriz en cero antes de recalcular
+            for (int f = 0; f < 3; f++)
+            {
+                for (int c = 0; c < 2; c++)
+                {
+                    _matrizResumen[f, c] = 0;
+                }
+            }
+
+            // Llenado de la matriz a partir del vector
+            for (int i = 0; i < _cantidadRegistrada; i++)
+            {
+                int fila = _vectorContactos[i].CategoriaCodigo - 1; // 0, 1 o 2
+                int columna = _vectorContactos[i].EsFavorito ? 0 : 1; // 0: Favorito, 1: No Favorito
+                _matrizResumen[fila, columna]++;
+            }
+
+            string[] nombresCategorias = { "Familia", "Trabajo", "Otro" };
+            int totalFavoritos = 0;
+            int totalNoFavoritos = 0;
+
+            Console.WriteLine("\n=====================================================================");
+            Console.WriteLine("       REPORTE MATRICIAL DE RESUMEN (CATEGORÍA vs FAVORITO)          ");
+            Console.WriteLine("=====================================================================");
+            Console.WriteLine($"| {"Categoría",-15} | {"Favoritos (Sí)",-15} | {"No Favoritos",-15} | {"Subtotal",-10} |");
+            Console.WriteLine("---------------------------------------------------------------------");
+
+            for (int f = 0; f < 3; f++)
+            {
+                int fav = _matrizResumen[f, 0];
+                int noFav = _matrizResumen[f, 1];
+                int subtotalFila = fav + noFav;
+
+                totalFavoritos += fav;
+                totalNoFavoritos += noFav;
+
+                Console.WriteLine($"| {nombresCategorias[f],-15} | {fav,-15} | {noFav,-15} | {subtotalFila,-10} |");
+            }
+
+            Console.WriteLine("---------------------------------------------------------------------");
+            Console.WriteLine($"| {"TOTAL GENERAL",-15} | {totalFavoritos,-15} | {totalNoFavoritos,-15} | {_cantidadRegistrada,-10} |");
+            Console.WriteLine("=====================================================================");
+
+            // Conversión explícita (casting) de int a double para calcular porcentaje exacto
+            double porcentajeFavoritos = ((double)totalFavoritos / _cantidadRegistrada) * 100.0;
+            Console.WriteLine($"Porcentaje de contactos favoritos: {porcentajeFavoritos:F2}%");
+        }
+
+        private void ImprimirEncabezadoTabla()
+        {
+            Console.WriteLine("\n-------------------------------------------------------------------------------------------------------");
+            Console.WriteLine($"| {"N°",-3} | {"[I] Nombres",-26} | {"Teléfono",-11} | {"Correo Electrónico",-24} | {"Categoría",-8} | {"Edad",-4} | {"Fav.",-7} |");
+            Console.WriteLine("-------------------------------------------------------------------------------------------------------");
+        }
+
+        private void ImprimirPieTabla()
+        {
+            Console.WriteLine("-------------------------------------------------------------------------------------------------------");
+        }
+    }
+
+    /// <summary>
+    /// Clase principal con interfaz de consola, validación de entradas y manejo de excepciones.
+    /// </summary>
+    internal class Program
+    {
+        static void Main(string[] args)
+        {
+            AgendaTelefonica agenda = new AgendaTelefonica(50);
+            bool salir = false;
+
+            while (!salir)
+            {
+                Console.WriteLine("\n==================================================");
+                Console.WriteLine("   SISTEMA DE AGENDA TELEFÓNICA - ESTRUCTURA DATOS");
+                Console.WriteLine("==================================================");
+                Console.WriteLine("1. Registrar nuevo contacto");
+                Console.WriteLine("2. Visualizar todos los contactos");
+                Console.WriteLine("3. Consultar contactos por criterio");
+                Console.WriteLine("4. Mostrar reporte de resumen (Matriz)");
+                Console.WriteLine("5. Salir");
+                Console.WriteLine("--------------------------------------------------");
+
+                int opcion = LeerEnteroValidado("Seleccione una opción (1-5): ", 1, 5);
+
+                switch (opcion)
+                {
+                    case 1:
+                        RegistrarContactoUI(agenda);
+                        break;
+                    case 2:
+                        agenda.VisualizarTodos();
+                        break;
+                    case 3:
+                        ConsultarContactoUI(agenda);
+                        break;
+                    case 4:
+                        agenda.MostrarReporteResumen();
+                        break;
+                    case 5:
+                        salir = true;
+                        Console.WriteLine("\nSaliendo del sistema. ¡Hasta pronto!");
+                        break;
+                }
+            }
+        }
+
+        static void RegistrarContactoUI(AgendaTelefonica agenda)
+        {
+            if (agenda.CantidadRegistrada >= agenda.CapacidadMaxima)
+            {
+                Console.WriteLine("\n[Error] La agenda ha alcanzado su capacidad máxima de almacenamiento.");
+                return;
+            }
+
+            Console.WriteLine("\n--- REGISTRO DE NUEVO CONTACTO ---");
+            try
+            {
+                string nombres = LeerTextoNoVacio("Ingrese nombres completos: ");
+                string telefono = LeerTelefonoValidado("Ingrese número telefónico (10 dígitos): ");
+                string correo = LeerCorreoValidado("Ingrese correo electrónico: ");
+
+                Console.WriteLine("Categorías: [1] Familia  [2] Trabajo  [3] Otro");
+                int categoria = LeerEnteroValidado("Seleccione categoría (1-3): ", 1, 3);
+
+                int edad = LeerEnteroValidado("Ingrese edad (1-120): ", 1, 120);
+                bool esFavorito = LeerLogicoDesdeCaracter("¿Marcar como contacto favorito? (S/N): ");
+
+                Contacto nuevo = new Contacto(nombres, telefono, correo, categoria, edad, esFavorito);
+
+                if (agenda.AgregarContacto(nuevo))
+                {
+                    Console.WriteLine($"\n[Éxito] Contacto '{nuevo.Nombres}' (Inicial: {nuevo.Inicial}) registrado correctamente.");
+                }
+            }
+            catch (ArgumentException ex)
+            {
+                Console.WriteLine($"\n[Validación] {ex.Message}");
+            }
+            catch (Exception ex)
+            {
+                Console.WriteLine($"\n[Error inesperado] Ocurrió un fallo al registrar el contacto: {ex.Message}");
+            }
+        }
+
+        static void ConsultarContactoUI(AgendaTelefonica agenda)
+        {
+            Console.WriteLine("\n--- CONSULTAR CONTACTOS ---");
+            Console.WriteLine("1. Buscar por nombre");
+            Console.WriteLine("2. Filtrar por categoría");
+            int subOpcion = LeerEnteroValidado("Elija el criterio de búsqueda (1-2): ", 1, 2);
+
+            if (subOpcion == 1)
+            {
+                string nombreBuscar = LeerTextoNoVacio("Ingrese el nombre o parte del nombre a buscar: ");
+                agenda.ConsultarPorNombre(nombreBuscar);
+            }
+            else
+            {
+                Console.WriteLine("Categorías: [1] Familia  [2] Trabajo  [3] Otro");
+                int catBuscar = LeerEnteroValidado("Seleccione la categoría a filtrar (1-3): ", 1, 3);
+                agenda.ConsultarPorCategoria(catBuscar);
+            }
+        }
+
+        static string LeerTextoNoVacio(string mensaje)
+        {
+            while (true)
+            {
+                Console.Write(mensaje);
+                string? entrada = Console.ReadLine();
+                if (!string.IsNullOrWhiteSpace(entrada))
+                    return entrada.Trim();
+
+                Console.WriteLine("[Error] Este campo es obligatorio y no puede quedar vacío.");
+            }
+        }
+
+        static string LeerTelefonoValidado(string mensaje)
+        {
+            while (true)
+            {
+                Console.Write(mensaje);
+                string? entrada = Console.ReadLine()?.Trim();
+                if (!string.IsNullOrEmpty(entrada) && entrada.Length == 10 && long.TryParse(entrada, out _))
+                    return entrada;
+
+                Console.WriteLine("[Error] Entrada inválida. Debe ingresar exactamente 10 dígitos numéricos (ej. 0991234567).");
+            }
+        }
+
+        static string LeerCorreoValidado(string mensaje)
+        {
+            while (true)
+            {
+                Console.Write(mensaje);
+                string? entrada = Console.ReadLine()?.Trim();
+                if (!string.IsNullOrEmpty(entrada) && entrada.Contains("@") && entrada.Contains(".") && entrada.IndexOf("@") > 0)
+                    return entrada;
+
+                Console.WriteLine("[Error] Formato de correo inválido. Ejemplo válido: usuario@dominio.com");
+            }
+        }
+
+        static int LeerEnteroValidado(string mensaje, int min, int max)
+        {
+            while (true)
+            {
+                Console.Write(mensaje);
+                string? entrada = Console.ReadLine();
+                try
+                {
+                    if (int.TryParse(entrada, out int valor))
+                    {
+                        if (valor >= min && valor <= max)
+                            return valor;
+                        Console.WriteLine($"[Error] El número debe estar entre {min} y {max}.");
+                    }
+                    else
+                    {
+                        throw new FormatException("El valor ingresado no es un número entero válido.");
+                    }
+                }
+                catch (FormatException ex)
+                {
+                    Console.WriteLine($"[Error de formato] {ex.Message}");
+                }
+            }
+        }
+
+        static bool LeerLogicoDesdeCaracter(string mensaje)
+        {
+            while (true)
+            {
+                Console.Write(mensaje);
+                string? entrada = Console.ReadLine()?.Trim();
+                if (!string.IsNullOrEmpty(entrada) && entrada.Length == 1)
+                {
+                    // Uso explícito de tipo char y conversión a bool
+                    char respuesta = char.ToUpper(entrada[0]);
+                    if (respuesta == 'S') return true;
+                    if (respuesta == 'N') return false;
+                }
+                Console.WriteLine("[Error] Responda únicamente con 'S' (Sí) o 'N' (No).");
+            }
+        }
+    }
+}
